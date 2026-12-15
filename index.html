@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>捏捏工坊原型</title>
-<meta name="claude:search" content="一个可以直接上手捏的解压捏捏玩具原型。选一个内置外形或上传自己的图片，再选慢回弹、Q弹水滴、水球、拉丝麦芽糖等壳子材质，按住捏、拖动揉，手感、光泽和合成音效随壳子变化。属于捏捏模拟器、squishy simulator、ASMR 解压小游戏一类。">
+<meta name="claude:search" content="一个可以直接上手捏的解压捏捏玩具原型。选内置外形或上传图片（自动抠图，也可以手动圈选主体），再选脆皮、慢回弹、Q弹水滴、水球、拉丝麦芽糖等壳子，按住捏、拖动揉。脆皮壳会咔嚓裂开、掉渣，手感、光泽和合成音效随壳子变化。属于捏捏模拟器、squishy simulator、ASMR 解压小游戏一类。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
@@ -12,7 +12,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#ffd95e,#221813);--tray:light-dark(#fff3c4,#33251d);--ink:light-dark(#2b1d17,#fbeee0);
 --soft:light-dark(#6b5040,#c9b3a2);--card:light-dark(#fffaf0,#2b1f19);--line:light-dark(#ecd48a,#4a372c);
---acc:light-dark(#ff4f6d,#ff7a8e);--accInk:#fff}
+--acc:light-dark(#ff4f6d,#ff7a8e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -26,12 +26,28 @@ main .in{display:grid;gap:clamp(16px,2.5vw,32px);grid-template-columns:minmax(0,
 @media(min-width:900px){main .in{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}}
 .stage{position:relative;background:var(--tray);border-radius:32px;aspect-ratio:1/1;max-height:min(78vh,760px);width:100%;overflow:hidden;box-shadow:inset 0 -10px 0 light-dark(#f4e3a0,#2a1e17)}
 @media(min-width:900px){.stage{aspect-ratio:auto;height:min(76vh,720px)}}
-#gl{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:none;border-radius:32px}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:32px}
+#gl{touch-action:none;cursor:grab;outline:none}
 #gl:active{cursor:grabbing}
 #gl:focus-visible{box-shadow:inset 0 0 0 4px var(--acc)}
-.hint{position:absolute;left:0;right:0;bottom:18px;text-align:center;font-size:14px;color:var(--soft);pointer-events:none}
+#fx{pointer-events:none}
+#ed{display:none;touch-action:none;cursor:crosshair}
+.stage.editing #ed{display:block}
+.stage.editing #gl,.stage.editing #fx,.stage.editing .hint{visibility:hidden}
+.hint{position:absolute;left:0;right:0;bottom:18px;text-align:center;font-size:14px;color:var(--soft);pointer-events:none;padding:0 12px}
 .drop{position:absolute;inset:12px;border:3px dashed var(--acc);border-radius:24px;display:none;place-items:center;font-size:18px;color:var(--acc);background:color-mix(in srgb,var(--tray) 80%,transparent);pointer-events:none}
 .stage.drag .drop{display:grid}
+.edmsg,.edbar{position:absolute;left:12px;right:12px;display:none;background:var(--card);border-radius:18px;box-shadow:0 4px 18px rgba(0,0,0,.12)}
+.edmsg{top:12px;padding:8px 14px;font-size:15px;text-align:center}
+.edbar{bottom:12px;padding:8px 10px;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.stage.editing .edmsg{display:block}.stage.editing .edbar{display:flex}
+.btn{appearance:none;border:2px solid var(--line);background:var(--tray);color:var(--ink);border-radius:14px;padding:6px 14px;font:inherit;font-size:15px;min-height:44px;cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn:disabled{opacity:.45;cursor:default}
+.tol{display:flex;align-items:center;gap:6px;font-size:14px}
+.tol input{width:110px;accent-color:var(--acc);height:44px}
 .meter{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:14px;align-items:center;font-size:14px;color:var(--soft)}
 .meter b{color:var(--ink);font-size:17px;font-variant-numeric:tabular-nums}
 .bar{width:120px;height:10px;border-radius:9px;background:var(--line);overflow:hidden;display:inline-block;vertical-align:middle;margin-left:6px}
@@ -42,13 +58,15 @@ aside{display:grid;gap:22px;align-content:start}
 .shapes button,.up{appearance:none;border:2px solid var(--line);background:var(--tray);color:var(--ink);border-radius:18px;padding:6px 4px 8px;font:inherit;font-size:14px;cursor:pointer;min-height:44px;display:grid;justify-items:center;gap:2px}
 .shapes img{width:100%;max-width:64px;aspect-ratio:1;object-fit:contain}
 .shapes button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
-.up{place-content:center;font-size:14px}
+.up{place-content:center}
 .up span{font-size:30px;line-height:1}
 .up:focus-within,.shapes button:focus-visible,.shell:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #file{position:absolute;opacity:0;width:1px;height:1px}
 .note{font-size:13px;color:var(--soft);margin:10px 0 0}
+#reedit{margin-top:10px}
 .shells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .shell{appearance:none;text-align:left;border:2px solid var(--line);background:var(--tray);color:var(--ink);border-radius:18px;padding:12px;font:inherit;cursor:pointer;display:grid;gap:6px}
+.shell.wide{grid-column:1/-1}
 .shell[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .shell .nm{display:flex;align-items:center;gap:8px;font-weight:700}
 .dot{width:18px;height:18px;border-radius:50%;flex:none;box-shadow:inset -3px -3px 0 rgba(0,0,0,.12)}
@@ -57,6 +75,7 @@ aside{display:grid;gap:22px;align-content:start}
 .tr i{display:block;height:6px;border-radius:6px;background:var(--acc)}
 .recipe{margin:12px 0 0;font-size:14px;color:var(--soft)}
 .recipe b{color:var(--ink)}
+#reshell{margin-top:10px}
 .row{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center}
 label.tg{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
 label.tg input{width:22px;height:22px;accent-color:var(--acc)}
@@ -68,7 +87,7 @@ label.tg input{width:22px;height:22px;accent-color:var(--acc)}
 .foot ul{margin:0;padding-left:1.2em}
 .foot li{margin:4px 0;color:light-dark(#f7e7c8,#3b2a22)}
 .err{padding:24px;text-align:center}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -81,11 +100,21 @@ label.tg input{width:22px;height:22px;accent-color:var(--acc)}
 <section>
   <div class="stage" id="stage">
     <canvas id="gl" tabindex="0" aria-label="捏捏玩具：按住捏，拖动揉；键盘按空格键也可以捏"></canvas>
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <canvas id="ed" aria-label="抠图编辑：圈选模式下用手指或鼠标沿主体画一圈"></canvas>
     <div class="hint" id="hint">按住捏 · 拖动揉 · 触屏可以多指一起捏 · 记得开声音</div>
+    <div class="edmsg" id="edmsg"></div>
+    <div class="edbar">
+      <span class="tol">背景容差<input type="range" id="tol" min="12" max="120" value="45" aria-label="背景容差"></span>
+      <button class="btn" type="button" id="lassoBtn" aria-pressed="false">圈选主体</button>
+      <button class="btn" type="button" id="edReset">重置</button>
+      <button class="btn pri" type="button" id="edOk">就用这个，开捏</button>
+    </div>
     <div class="drop">松手，把图片变成捏捏</div>
   </div>
   <div class="meter">
     <span>按压深度<span class="bar"><i id="mDepth"></i></span></span>
+    <span id="crackWrap">壳裂开 <b id="mCrack">0%</b></span>
     <span>音高系数 <b id="mPitch">×1.00</b></span>
     <span>回弹时间 <b id="mTau">—</b></span>
     <span>当前壳子 <b id="mShell">—</b></span>
@@ -96,12 +125,14 @@ label.tg input{width:22px;height:22px;accent-color:var(--acc)}
   <div class="grp">
     <h2>外形</h2>
     <div class="shapes" id="shapes"></div>
-    <p class="note">透明底或纯色底的图片效果最好，纯色背景会被自动抠掉。目前从中心向外取轮廓，凹得很深的形状会被填平。</p>
+    <p class="note">上传后会先自动抠图：纯色或简单背景一般能直接抠出来，复杂背景可以用「圈选主体」手动圈一下。虚线就是最终捏捏的轮廓。</p>
+    <button class="btn" type="button" id="reedit" hidden>重新抠图</button>
   </div>
   <div class="grp">
     <h2>壳子</h2>
     <div class="shells" id="shells"></div>
     <p class="recipe" id="recipe"></p>
+    <button class="btn" type="button" id="reshell">重新挂壳</button>
   </div>
   <div class="grp row">
     <div class="sz"><span>尺寸</span><input id="size" type="range" min="0.6" max="1.25" step="0.01" value="1" aria-label="捏捏尺寸"></div>
@@ -115,10 +146,10 @@ label.tg input{width:22px;height:22px;accent-color:var(--acc)}
   <div><h2>这个原型在验证什么</h2><ul>
     <li>外形层和材质层分开：随便换图，壳子的手感和音色保持一致</li>
     <li>外形只调制音效参数：尺寸越大音高越低，捏得越快揉搓声越响</li>
-    <li>每个壳子一套参数：刚度、阻尼、回弹时间、粘性、光泽、音效配方</li>
+    <li>脆皮壳：先硬后脆，裂纹跟着形变走，越捏越碎、越碎越软</li>
   </ul></div>
   <div><h2>还没做</h2><ul>
-    <li>文字描述生成外形（需要接入文生图服务）</li>
+    <li>文字描述生成外形；AI 点选抠图（点一下主体就抠出来）</li>
     <li>真实录音采样：现在的声音全部由浏览器实时合成</li>
     <li>3D 外形与 iOS 触感反馈：网页振动只在部分安卓浏览器上有效</li>
   </ul></div>
@@ -128,6 +159,8 @@ label.tg input{width:22px;height:22px;accent-color:var(--acc)}
 {
 // ---------- shells (material presets) ----------
 const SHELLS=[
+ {id:'crisp',name:'脆皮',sub:'糖壳 + 软芯',col:'#e2a85a',base:[.92,.68,.36],inner:[1,.95,.84],crisp:true,gloss:.9,shin:75,alpha:1,k:.25,damp:.8,press:3,tau:.3,spread:.07,follow:.4,pull:.12,maxS:9,soft:.3,bounce:.45,shine:.95,vib:[8],
+  recipe:'<b>按下</b>先是硬的，用力到一定程度“咔嚓”裂开 · <b>揉</b>沿着裂纹碎碎响、掉渣 · <b>越捏越软</b>，壳碎得越多越露出里面的软芯'},
  {id:'pu',name:'慢回弹',sub:'PU 海绵',col:'#f6e4c8',base:[.97,.90,.79],gloss:.04,shin:6,alpha:1,k:.03,damp:.80,press:2.4,tau:1.5,spread:.30,follow:.25,pull:.3,maxS:9,soft:.95,bounce:.12,shine:.08,vib:[12],
   recipe:'<b>按下</b>低沉闷响 · <b>揉</b>低通摩擦声 · <b>松手</b>缓慢的吸气声，慢慢鼓回来'},
  {id:'tpr',name:'Q弹水滴',sub:'TPR 软胶',col:'#ffb3c6',base:[1,.74,.80],gloss:.55,shin:40,alpha:1,k:.2,damp:.80,press:12,tau:.06,spread:.22,follow:.55,pull:.25,maxS:9,soft:.5,bounce:.95,shine:.7,vib:[18],
@@ -215,62 +248,148 @@ function buildShape(){
  return true;
 }
 
-// ---------- uploaded image -> texture ----------
-function fromImage(img){
- tx.setTransform(1,0,0,1,0,0);tx.clearRect(0,0,TS,TS);
- const m=1.8*UPX, sc=Math.min(m/img.width,m/img.height), w=Math.round(img.width*sc), h=Math.round(img.height*sc);
- const ox=Math.round((TS-w)/2), oy=Math.round((TS-h)/2);
- tx.drawImage(img,ox,oy,w,h);
- const id=tx.getImageData(0,0,TS,TS), d=id.data;
- let clear=0;
- for(let y=oy;y<oy+h;y+=3)for(let x=ox;x<ox+w;x+=3)if(d[(y*TS+x)*4+3]<200)clear++;
- if(clear/((w*h)/9)<.02){
-   // flood-fill flat background from the image border
-   let br=0,bg=0,bb=0,bn=0;const seeds=[];
-   const add=(x,y)=>{const o=(y*TS+x)*4;br+=d[o];bg+=d[o+1];bb+=d[o+2];bn++;seeds.push(y*TS+x)};
-   for(let x=ox;x<ox+w;x++){add(x,oy);add(x,oy+h-1)}
-   for(let y=oy;y<oy+h;y++){add(ox,y);add(ox+w-1,y)}
-   br/=bn;bg/=bn;bb/=bn;
-   const seen=new Uint8Array(TS*TS), st=seeds;
-   while(st.length){
-     const p=st.pop(); if(seen[p])continue; seen[p]=1;
-     const o=p*4, dist=Math.abs(d[o]-br)+Math.abs(d[o+1]-bg)+Math.abs(d[o+2]-bb);
-     if(dist>70)continue;
-     d[o+3]=0;
-     const x=p%TS,y=(p/TS)|0;
-     if(x>ox)st.push(p-1); if(x<ox+w-1)st.push(p+1); if(y>oy)st.push(p-TS); if(y<oy+h-1)st.push(p+TS);
-   }
-   tx.putImageData(id,0,0);
- }
- if(!buildShape()){ // nothing left: keep the whole picture
-   tx.setTransform(1,0,0,1,0,0);tx.clearRect(0,0,TS,TS);tx.drawImage(img,ox,oy,w,h);buildShape();
- }
- uploadTex();resetBody();
+// ---------- upload: auto cutout + lasso ----------
+const src=document.createElement('canvas');src.width=src.height=TS;const sx2=src.getContext('2d',{willReadFrequently:true});
+const ED={data:null,rect:null,hasAlpha:false,keep:null,ok:false,lasso:null,lassoOn:false,pts:null,valid:false};
+const cdist=(a,o,b,p)=>Math.hypot(a[o]-b[p],a[o+1]-b[p+1],a[o+2]-b[p+2]);
+function autoMask(tol,reg){
+ // reg: optional lasso region; its edge is then treated as the background border
+ const d=ED.data,{ox,oy,w,h}=ED.rect,keep=new Uint8Array(TS*TS);
+ const inR=(x,y)=>x>=ox&&x<ox+w&&y>=oy&&y<oy+h&&(!reg||reg[y*TS+x]===1);
+ if(ED.hasAlpha){for(let y=oy;y<oy+h;y++)for(let x=ox;x<ox+w;x++){const p=y*TS+x;if(d[p*4+3]>110&&inR(x,y))keep[p]=1}return{keep,ok:true}}
+ // border colours -> 3 clusters
+ const bp=[];let regA=w*h;
+ if(reg){regA=0;for(let y=oy;y<oy+h;y++)for(let x=ox;x<ox+w;x++){if(!inR(x,y))continue;regA++;if(!inR(x-1,y)||!inR(x+1,y)||!inR(x,y-1)||!inR(x,y+1))bp.push(y*TS+x)}
+   if(bp.length<8)return{keep,ok:false}}
+ else{for(let x=ox;x<ox+w;x+=2){bp.push(oy*TS+x,(oy+h-1)*TS+x)}for(let y=oy;y<oy+h;y+=2){bp.push(y*TS+ox,y*TS+ox+w-1)}}
+ let C=[0,.33,.66].map(f=>{const o=bp[(bp.length*f)|0]*4;return[d[o],d[o+1],d[o+2]]});
+ for(let it=0;it<6;it++){const s=C.map(()=>[0,0,0,0]);
+   for(const p of bp){const o=p*4;let bi=0,bd=1e9;C.forEach((c,i)=>{const e=cdist(d,o,c,0);if(e<bd){bd=e;bi=i}});s[bi][0]+=d[o];s[bi][1]+=d[o+1];s[bi][2]+=d[o+2];s[bi][3]++}
+   C=s.map((v,i)=>v[3]?[v[0]/v[3],v[1]/v[3],v[2]/v[3]]:C[i])}
+ const minC=o=>Math.min(cdist(d,o,C[0],0),cdist(d,o,C[1],0),cdist(d,o,C[2],0));
+ const bg=new Uint8Array(TS*TS),q=new Int32Array(TS*TS);let qh=0,qt=0;
+ for(const p of bp)if(!bg[p]&&minC(p*4)<tol){bg[p]=1;q[qt++]=p}
+ while(qh<qt){const p=q[qh++],x=p%TS,y=(p/TS)|0;
+   for(const[nx,ny]of[[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){if(!inR(nx,ny))continue;const n=ny*TS+nx;if(bg[n])continue;
+     const dc=minC(n*4),dl=cdist(d,p*4,d,n*4);if(dc<tol||(dl<tol*.3&&dc<tol*1.8)){bg[n]=1;q[qt++]=n}}}
+ for(let y=oy;y<oy+h;y++)for(let x=ox;x<ox+w;x++){const p=y*TS+x;keep[p]=(bg[p]||!inR(x,y))?0:1}
+ // open (erode+dilate), largest component, fill holes
+ const er=new Uint8Array(TS*TS);
+ for(let y=oy+1;y<oy+h-1;y++)for(let x=ox+1;x<ox+w-1;x++){const p=y*TS+x;er[p]=keep[p]&keep[p-1]&keep[p+1]&keep[p-TS]&keep[p+TS]}
+ keep.fill(0);
+ for(let y=oy+1;y<oy+h-1;y++)for(let x=ox+1;x<ox+w-1;x++){const p=y*TS+x;keep[p]=er[p]|er[p-1]|er[p+1]|er[p-TS]|er[p+TS]}
+ const lab=new Int32Array(TS*TS);let best=0,bestN=0,id=0;
+ for(let y=oy;y<oy+h;y++)for(let x=ox;x<ox+w;x++){const s=y*TS+x;if(!keep[s]||lab[s])continue;id++;let n=0;qh=qt=0;q[qt++]=s;lab[s]=id;
+   while(qh<qt){const p=q[qh++];n++;for(const m of[p-1,p+1,p-TS,p+TS])if(keep[m]&&!lab[m]){lab[m]=id;q[qt++]=m}}
+   if(n>bestN){bestN=n;best=id}}
+ const out=new Uint8Array(TS*TS);qh=qt=0;
+ const seed=p=>{if(lab[p]!==best&&!out[p]){out[p]=1;q[qt++]=p}};
+ if(reg)for(const p of bp)seed(p);
+ else{for(let x=ox;x<ox+w;x++){seed(oy*TS+x);seed((oy+h-1)*TS+x)}for(let y=oy;y<oy+h;y++){seed(y*TS+ox);seed(y*TS+ox+w-1)}}
+ while(qh<qt){const p=q[qh++],x=p%TS,y=(p/TS)|0;for(const[nx,ny]of[[x-1,y],[x+1,y],[x,y-1],[x,y+1]])if(inR(nx,ny))seed(ny*TS+nx)}
+ let area=0;keep.fill(0);
+ for(let y=oy;y<oy+h;y++)for(let x=ox;x<ox+w;x++){const p=y*TS+x;if(!out[p]&&inR(x,y)){keep[p]=1;area++}}
+ return{keep,ok:area>.03*regA&&area<.9*regA};
 }
+function compose(){
+ const{ox,oy,w,h}=ED.rect,m=new Uint8Array(TS*TS);
+ for(let y=oy;y<oy+h;y++)for(let x=ox;x<ox+w;x++){const p=y*TS+x;
+   m[p]=ED.lasso?(ED.lk?ED.lk[p]:ED.lasso[p]):(ED.ok?ED.keep[p]:1)}
+ const img=new ImageData(new Uint8ClampedArray(ED.data),TS,TS);
+ for(let p=0;p<TS*TS;p++)if(!m[p])img.data[p*4+3]=0;
+ tx.setTransform(1,0,0,1,0,0);tx.putImageData(img,0,0);
+ ED.valid=buildShape();if(ED.valid)uploadTex();
+}
+function runAuto(){const tol=+document.getElementById('tol').value,r=autoMask(tol);ED.keep=r.keep;ED.ok=r.ok;
+ ED.lk=null;if(ED.lasso){const r2=autoMask(tol,ED.lasso);if(r2.ok)ED.lk=r2.keep}
+ compose();edMsg()}
+function edMsg(){
+ const el=document.getElementById('edmsg');
+ el.textContent=ED.lassoOn?'沿着想捏的部分画一圈，松手就会裁出来。可以重复画。'
+  :ED.lasso&&ED.lk?'已在你圈的范围里自动去掉背景。不满意可以调容差，或者重新圈。'
+  :ED.lasso?'已按你圈的范围裁好。虚线就是捏捏的轮廓。'
+  :ED.ok?'已自动抠出主体，虚线就是捏捏的轮廓。不满意可以调容差，或者圈选主体。'
+  :'背景比较复杂，没能自动抠出来。点「圈选主体」，沿着主体画一圈。';
+ document.getElementById('edOk').disabled=!ED.valid;
+ document.getElementById('lassoBtn').setAttribute('aria-pressed',ED.lassoOn);
+ edDraw();
+}
+function fromImage(img){
+ sx2.setTransform(1,0,0,1,0,0);sx2.clearRect(0,0,TS,TS);
+ const m=1.8*UPX, sc=Math.min(m/img.width,m/img.height), w=Math.max(8,Math.round(img.width*sc)), h=Math.max(8,Math.round(img.height*sc));
+ const ox=Math.round((TS-w)/2), oy=Math.round((TS-h)/2);
+ sx2.drawImage(img,ox,oy,w,h);
+ ED.data=sx2.getImageData(0,0,TS,TS).data;ED.rect={ox,oy,w,h};ED.lasso=null;ED.lk=null;ED.lassoOn=false;
+ let clear=0,tot=0;for(let y=oy;y<oy+h;y+=3)for(let x=ox;x<ox+w;x+=3){tot++;if(ED.data[(y*TS+x)*4+3]<200)clear++}
+ ED.hasAlpha=clear/tot>.02;
+ document.getElementById('tol').disabled=ED.hasAlpha;
+ st.preset='upload';marks();openEditor();runAuto();
+ if(!ED.ok){ED.lassoOn=true;edMsg()}
+}
+// editor view
+const ed=document.getElementById('ed'),ec=ed.getContext('2d');
+let EV={s:1,x:0,y:0};
+function edView(){const s=Math.min(W*.94,H-150*dpr)/TS;EV={s,x:(W-TS*s)/2,y:(H-TS*s)/2-8*dpr}}
+function edDraw(){
+ if(!stage.classList.contains('editing'))return;
+ if(ed.width!==W||ed.height!==H){ed.width=W;ed.height=H}
+ edView();ec.setTransform(1,0,0,1,0,0);ec.clearRect(0,0,W,H);
+ ec.setTransform(EV.s,0,0,EV.s,EV.x,EV.y);
+ ec.globalAlpha=.22;ec.drawImage(src,0,0);ec.globalAlpha=1;ec.drawImage(tex,0,0);
+ const acc=getComputedStyle(document.getElementById('edOk')).backgroundColor;
+ if(ED.valid&&shape){ec.beginPath();for(let i=0;i<N;i++){const x=TS/2+(shape.cu+shape.rx[i])*UPX,y=TS/2+(shape.cv+shape.ry[i])*UPX;i?ec.lineTo(x,y):ec.moveTo(x,y)}ec.closePath();
+   ec.setLineDash([8/EV.s*dpr,6/EV.s*dpr]);ec.lineWidth=2.5/EV.s*dpr;ec.strokeStyle=acc;ec.stroke();ec.setLineDash([])}
+ if(ED.pts&&ED.pts.length>1){ec.beginPath();ED.pts.forEach(([x,y],i)=>i?ec.lineTo(x,y):ec.moveTo(x,y));ec.lineWidth=3/EV.s*dpr;ec.strokeStyle=acc;ec.stroke()}
+}
+function openEditor(){stage.classList.add('editing');geom();edDraw()}
+function closeEditor(){stage.classList.remove('editing');ED.pts=null;resetBody();clearCracks();document.getElementById('reedit').hidden=false;cv.focus({preventScroll:true})}
+const ept=e=>{const r=ed.getBoundingClientRect();return[((e.clientX-r.left)*dpr-EV.x)/EV.s,((e.clientY-r.top)*dpr-EV.y)/EV.s]};
+ed.addEventListener('pointerdown',e=>{if(!ED.lassoOn)return;e.preventDefault();ED.pts=[ept(e)];try{ed.setPointerCapture(e.pointerId)}catch(_){}});
+ed.addEventListener('pointermove',e=>{if(!ED.pts)return;const p=ept(e),l=ED.pts[ED.pts.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>2){ED.pts.push(p);edDraw()}});
+ed.addEventListener('pointerup',()=>{const pts=ED.pts;ED.pts=null;if(!pts||pts.length<8){edDraw();return}
+ const c=document.createElement('canvas');c.width=c.height=TS;const g=c.getContext('2d');g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill();
+ const a=g.getImageData(0,0,TS,TS).data,l=new Uint8Array(TS*TS);for(let p=0;p<TS*TS;p++)l[p]=a[p*4+3]>100?1:0;
+ ED.lasso=l;ED.lassoOn=false;runAuto()});
+document.getElementById('lassoBtn').addEventListener('click',()=>{ED.lassoOn=!ED.lassoOn;edMsg()});
+document.getElementById('edReset').addEventListener('click',()=>{ED.lasso=null;ED.lassoOn=false;document.getElementById('tol').value=45;runAuto()});
+document.getElementById('edOk').addEventListener('click',closeEditor);
+let tolRaf=0;document.getElementById('tol').addEventListener('input',()=>{cancelAnimationFrame(tolRaf);tolRaf=requestAnimationFrame(runAuto)});
+document.getElementById('reedit').addEventListener('click',()=>{if(ED.data){st.preset='upload';marks();openEditor();compose();edMsg()}});
+
+// ---------- crack layer (crisp shell) ----------
+const crk=document.createElement('canvas');crk.width=crk.height=TS;const ck=crk.getContext('2d');
+let broken=0,crkDirty=true;
+const BASE_CRISP={...SHELLS[0]};
+function applyBroken(){const c=SHELLS[0];c.k=BASE_CRISP.k-.17*broken;c.spread=BASE_CRISP.spread+.23*broken;c.tau=BASE_CRISP.tau+.7*broken;c.press=BASE_CRISP.press+5*broken}
+function clearCracks(){ck.globalCompositeOperation='source-over';ck.fillStyle='#000';ck.fillRect(0,0,TS,TS);broken=0;crkDirty=true;applyBroken();parts.length=0}
 
 // ---------- WebGL ----------
-const cv=document.getElementById('gl'), stage=document.getElementById('stage');
+const cv=document.getElementById('gl'), stage=document.getElementById('stage'), fx=document.getElementById('fx'), fc=fx.getContext('2d');
 const gl=cv.getContext('webgl',{antialias:true,premultipliedAlpha:true,alpha:true});
-if(!gl){stage.innerHTML='<div class="err">这个浏览器不支持 WebGL，原型无法运行。</div>'}
+if(!gl){stage.insertAdjacentHTML('beforeend','<div class="err">这个浏览器不支持 WebGL，原型无法运行。</div>')}
 const VS=`attribute vec2 aP;attribute vec2 aU;attribute vec2 aD;uniform vec2 uR;uniform vec2 uO;varying vec2 vU;varying vec2 vD;varying vec2 vW;
 void main(){vec2 p=aP+uO;vW=p;vU=aU;vD=aD;vec2 c=p/uR*2.0-1.0;gl_Position=vec4(c.x,-c.y,0.0,1.0);}`;
-const FS=`precision mediump float;uniform sampler2D uT;uniform vec3 uB;uniform float uG,uS,uA,uSh;uniform vec4 uDent[4];varying vec2 vU;varying vec2 vD;varying vec2 vW;
+const FS=`precision mediump float;uniform sampler2D uT;uniform sampler2D uC;uniform vec3 uB;uniform vec3 uIn;uniform float uG,uS,uA,uSh,uCr;uniform vec4 uDent[4];varying vec2 vU;varying vec2 vD;varying vec2 vW;
 void main(){float t=length(vD);
 if(uSh>0.5){float a=0.20*(1.0-0.5*smoothstep(0.5,1.0,t));gl_FragColor=vec4(0.0,0.0,0.0,a);return;}
 vec4 tc=texture2D(uT,vU);vec3 col=uB*(1.0-tc.a)+tc.rgb;
+float chip=0.0,line=0.0;if(uCr>0.5){vec4 c2=texture2D(uC,vU);chip=c2.g;line=c2.r;col=mix(col,uIn,chip);}
 vec2 g=vD*0.93;vec3 n=vec3(g,sqrt(max(0.0,1.0-dot(g,g)))+0.3);float dent=0.0;
 for(int i=0;i<4;i++){vec4 d=uDent[i];if(d.z>0.001){vec2 q=vW-d.xy;float r=length(q)/d.w;float b=exp(-r*r*2.0)*d.z;n.xy-=normalize(q+0.0001)*b*r*1.7;dent+=b;}}
 n=normalize(n);vec3 L=normalize(vec3(-0.45,-0.6,0.75));float dif=max(dot(n,L),0.0);
-float sp=pow(max(dot(reflect(-L,n),vec3(0.0,0.0,1.0)),0.0),uS)*uG;
+float sp=pow(max(dot(reflect(-L,n),vec3(0.0,0.0,1.0)),0.0),uS)*uG*(1.0-chip)*(1.0-line);
 float ao=mix(1.0,0.8,smoothstep(0.72,1.0,t));
-col=col*(0.55+0.55*dif)*ao*(1.0-0.16*clamp(dent,0.0,1.0))+vec3(sp);
+col=col*(0.55+0.55*dif)*ao*(1.0-0.16*clamp(dent,0.0,1.0))*(1.0-0.72*line)*(1.0-0.12*chip)+vec3(sp);
 float fr=pow(1.0-n.z,2.0);float a=clamp(uA+(1.0-uA)*fr*1.5,0.0,1.0);
 gl_FragColor=vec4(col*a+vec3(sp)*(1.0-a),a);}`;
-let prog,buf,ibuf,texId,U={},nIdx=0;
-function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(s));return s}
+let prog,buf,ibuf,texId,crkId,U={},nIdx=0;
+function sh(type,s){const o=gl.createShader(type);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o}
+function mkTex(){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t}
 if(gl){
  prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);gl.useProgram(prog);
- for(const u of['uR','uO','uT','uB','uG','uS','uA','uSh','uDent'])U[u]=gl.getUniformLocation(prog,u);
+ for(const u of['uR','uO','uT','uC','uB','uIn','uG','uS','uA','uSh','uCr','uDent'])U[u]=gl.getUniformLocation(prog,u);
  buf=gl.createBuffer();ibuf=gl.createBuffer();
  const idx=[],vi=(k,i)=>1+(k-1)*N+((i+N)%N);
  for(let i=0;i<N;i++)idx.push(0,vi(1,i),vi(1,i+1));
@@ -280,22 +399,22 @@ if(gl){
  const P=gl.getAttribLocation(prog,'aP'),Uv=gl.getAttribLocation(prog,'aU'),D=gl.getAttribLocation(prog,'aD');
  gl.enableVertexAttribArray(P);gl.enableVertexAttribArray(Uv);gl.enableVertexAttribArray(D);
  gl.vertexAttribPointer(P,2,gl.FLOAT,false,24,0);gl.vertexAttribPointer(Uv,2,gl.FLOAT,false,24,8);gl.vertexAttribPointer(D,2,gl.FLOAT,false,24,16);
- texId=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texId);
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
- gl.uniform1i(U.uT,0);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+ gl.activeTexture(gl.TEXTURE1);crkId=mkTex();gl.activeTexture(gl.TEXTURE0);texId=mkTex();
+ gl.uniform1i(U.uT,0);gl.uniform1i(U.uC,1);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
 }
-function uploadTex(){if(!gl)return;gl.bindTexture(gl.TEXTURE_2D,texId);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,tex)}
+function uploadTex(){if(!gl)return;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texId);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,tex)}
+function uploadCrk(){if(!gl)return;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,crkId);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,crk);gl.activeTexture(gl.TEXTURE0);crkDirty=false}
 const verts=new Float32Array((1+N*K)*6);
 
 // ---------- body & physics ----------
-const st={shell:'tpr',preset:'cat',size:1};
-let SH=SHELLS[1];
+const st={shell:'crisp',preset:'cat',size:1};
+let SH=SHELLS[0];
 const px=new Float32Array(N),py=new Float32Array(N),vx=new Float32Array(N),vy=new Float32Array(N),gx=new Float32Array(N),gy=new Float32Array(N);
 let W=1,H=1,S=1,CX=0,CY=0,dpr=1;
 const dents=[]; // {id,ax,ay,px,py,s,held}
+const parts=[];
 function geom(){dpr=Math.min(2,devicePixelRatio||1);W=Math.max(1,Math.round(cv.clientWidth*dpr));H=Math.max(1,Math.round(cv.clientHeight*dpr));
- if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+ if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;fx.width=W;fx.height=H}
  S=Math.min(W,H)*.4/(shape?shape.maxR:1)*st.size;CX=W/2;CY=H*.48}
 function disp(x,y){
  let ox=0,oy=0;const R=S*.7;
@@ -328,12 +447,14 @@ function fill(){
 }
 function draw(){
  if(!gl||!shape)return;
+ if(SH.crisp&&crkDirty)uploadCrk();
  gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
  fill();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,verts,gl.DYNAMIC_DRAW);
  gl.uniform2f(U.uR,W,H);
  const du=new Float32Array(16);dents.slice(0,4).forEach((d,i)=>{du[i*4]=d.ax;du[i*4+1]=d.ay;du[i*4+2]=d.s;du[i*4+3]=S*.42});
  gl.uniform4fv(U.uDent,du);
- gl.uniform3fv(U.uB,SH.base);gl.uniform1f(U.uG,SH.gloss);gl.uniform1f(U.uS,SH.shin);gl.uniform1f(U.uA,SH.alpha);
+ gl.uniform3fv(U.uB,SH.base);gl.uniform3fv(U.uIn,SH.inner||SH.base);gl.uniform1f(U.uCr,SH.crisp?1:0);
+ gl.uniform1f(U.uG,SH.gloss);gl.uniform1f(U.uS,SH.shin);gl.uniform1f(U.uA,SH.alpha);
  gl.uniform1f(U.uSh,1);gl.uniform2f(U.uO,S*.04,S*.09);gl.drawElements(gl.TRIANGLES,nIdx,gl.UNSIGNED_SHORT,0);
  gl.uniform1f(U.uSh,0);gl.uniform2f(U.uO,0,0);gl.drawElements(gl.TRIANGLES,nIdx,gl.UNSIGNED_SHORT,0);
 }
@@ -346,17 +467,17 @@ function audioInit(){
  try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
  const comp=AC.createDynamicsCompressor();master=AC.createGain();master.gain.value=.9;master.connect(comp);comp.connect(AC.destination);
  noise=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const ch=noise.getChannelData(0);for(let i=0;i<ch.length;i++)ch[i]=Math.random()*2-1;
- const src=AC.createBufferSource();src.buffer=noise;src.loop=true;sqF=AC.createBiquadFilter();sqG=AC.createGain();sqG.gain.value=0;
- src.connect(sqF);sqF.connect(sqG);sqG.connect(master);src.start();
+ const s=AC.createBufferSource();s.buffer=noise;s.loop=true;sqF=AC.createBiquadFilter();sqG=AC.createGain();sqG.gain.value=0;
+ s.connect(sqF);sqF.connect(sqG);sqG.connect(master);s.start();
  skO=AC.createOscillator();skO.type='sine';skG=AC.createGain();skG.gain.value=0;skO.connect(skG);skG.connect(master);skO.start();
  shellAudio();
 }
-function shellAudio(){if(!AC)return;const m={pu:['lowpass',650,.7],tpr:['bandpass',1600,1.3],water:['lowpass',420,1],malt:['bandpass',900,2.2]}[SH.id];sqF.type=m[0];sqF.frequency.value=m[1];sqF.Q.value=m[2]}
+function shellAudio(){if(!AC)return;const m={crisp:['bandpass',2600,1.4],pu:['lowpass',650,.7],tpr:['bandpass',1600,1.3],water:['lowpass',420,1],malt:['bandpass',900,2.2]}[SH.id];sqF.type=m[0];sqF.frequency.value=m[1];sqF.Q.value=m[2]}
 const R=(a,b)=>a+Math.random()*(b-a);
 function blip(f0,f1,dur,g,delay=0,type='sine'){
  if(!AC||!sndOn())return;const t=AC.currentTime+delay,o=AC.createOscillator(),v=AC.createGain();o.type=type;
  o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
- v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+.006);v.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+.004);v.gain.exponentialRampToValueAtTime(.0001,t+dur);
  o.connect(v);v.connect(master);o.start(t);o.stop(t+dur+.02)}
 function hiss(dur,type,f0,f1,q,g,att=.005,delay=0){
  if(!AC||!sndOn())return;const t=AC.currentTime+delay,s=AC.createBufferSource(),f=AC.createBiquadFilter(),v=AC.createGain();
@@ -368,8 +489,14 @@ function wobble(k){
  if(!AC||!sndOn())return;const t=AC.currentTime,o=AC.createOscillator(),l=AC.createOscillator(),lg=AC.createGain(),v=AC.createGain();
  o.frequency.value=150*k;l.frequency.value=8;lg.gain.value=28*k;l.connect(lg);lg.connect(o.frequency);
  v.gain.setValueAtTime(.22,t);v.gain.exponentialRampToValueAtTime(.0001,t+.55);o.connect(v);v.connect(master);o.start(t);l.start(t);o.stop(t+.6);l.stop(t+.6)}
+function tick1(k,g,delay=0){hiss(R(.006,.014),'bandpass',R(2200,6500)*k,R(2000,6000)*k,R(2,5),g,.001,delay)}
 const pitch=()=>Math.pow(st.size,-.6);
 const SFX={
+ crisp:{press(i,k){blip(320*k,210*k,.04,.18*i);tick1(k,.12*i)},
+  release(k){hiss(.3+.5*broken,'lowpass',450*k,1100*k,.8,.07,.08)},
+  crack(big,k){hiss(.025,'highpass',4200,3000,.7,big?.55:.32);blip(190*k,85*k,.07,big?.3:.16);
+   const n=big?14:6;for(let j=0,t=0;j<n;j++){t+=R(.004,.018)*(1+j*.08);tick1(k,R(.12,.32)*(big?1:.7),t)}},
+  tick(sp,k,dt){if(Math.random()<sp*dt*10*(.25+broken))tick1(k,R(.06,.16))}},
  pu:{press(i,k){hiss(.22,'lowpass',900*k,250*k,.7,.4*i);blip(120*k,65*k,.14,.28*i)},
      release(k){hiss(SH.tau,'bandpass',220*k,1000*k,1.1,.14,SH.tau*.35)},tick(){}},
  tpr:{press(i,k){blip(250*k,160*k,.09,.42*i);hiss(.03,'highpass',3200,3200,.7,.16*i)},
@@ -383,12 +510,44 @@ const SFX={
 };
 function vibe(p){if(!document.getElementById('vib').checked)return;try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 
+// ---------- cracking ----------
+function crackAt(wx,wy,big){
+ const u=shape.cu+(wx-CX)/S,v=shape.cv+(wy-CY)/S,x0=TS/2+u*UPX,y0=TS/2+v*UPX;
+ ck.globalCompositeOperation='lighter';ck.lineJoin='round';ck.lineCap='round';
+ const n=big?6+(Math.random()*3|0):3+(Math.random()*2|0),a0=R(0,6.28),ring=[],outer=[];
+ const ray=(x,y,a,len,w,depth)=>{const br=[];ck.strokeStyle='rgb(255,0,0)';ck.lineWidth=w;ck.beginPath();ck.moveTo(x,y);let l=0;
+   while(l<len){const s=R(5,12);a+=R(-.45,.45);x+=Math.cos(a)*s;y+=Math.sin(a)*s;l+=s;ck.lineTo(x,y);if(depth<2&&Math.random()<.16)br.push([x,y,a+R(-1.1,1.1),(len-l)*R(.35,.7)])}
+   ck.stroke();for(const b of br)ray(b[0],b[1],b[2],b[3],w*.7,depth+1)};
+ const sc=big?1:.6;
+ for(let i=0;i<n;i++){const a=a0+i*6.283/n+R(-.3,.3),r1=R(12,22)*sc,r2=r1*R(1.7,2.5);
+   ring.push([x0+Math.cos(a)*r1,y0+Math.sin(a)*r1]);outer.push([x0+Math.cos(a)*r2,y0+Math.sin(a)*r2]);
+   ray(x0,y0,a,R(45,115)*sc,big?2.2:1.6,0)}
+ ck.strokeStyle='rgb(255,0,0)';ck.lineWidth=1.4;
+ for(let i=0;i<n;i++){if(Math.random()<.3)continue;const[a,b]=ring[i],[c,d]=ring[(i+1)%n];ck.beginPath();ck.moveTo(a,b);ck.quadraticCurveTo((a+c)/2+R(-4,4),(b+d)/2+R(-4,4),c,d);ck.stroke()}
+ ck.fillStyle='rgb(0,255,0)';
+ for(let i=0;i<n;i++){if(Math.random()>(big?.4:.22))continue;const j=(i+1)%n;ck.beginPath();ck.moveTo(...ring[i]);ck.lineTo(...outer[i]);ck.lineTo(...outer[j]);ck.lineTo(...ring[j]);ck.closePath();ck.fill()}
+ if(big&&Math.random()<.5){ck.beginPath();ring.forEach((p,i)=>i?ck.lineTo(...p):ck.moveTo(...p));ck.closePath();ck.fill()}
+ crkDirty=true;broken=Math.min(1,broken+(big?.13:.05));applyBroken();
+ const m=big?12:5,c=SH.col;
+ for(let i=0;i<m;i++){const a=R(0,6.28),sp=R(.6,1.8)*S;parts.push({x:wx+Math.cos(a)*S*.05,y:wy+Math.sin(a)*S*.05,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-S*R(.8,1.6),r:R(0,6),vr:R(-12,12),sz:R(.018,.045)*S,life:R(.6,1),c})}
+ SFX.crisp.crack(big,pitch());vibe(big?[30,20,12]:[10]);
+}
+function drawParts(dt){
+ fc.setTransform(1,0,0,1,0,0);fc.clearRect(0,0,W,H);
+ for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(p.life<=0){parts.splice(i,1);continue}
+   p.vy+=S*5*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=p.vr*dt;
+   fc.setTransform(Math.cos(p.r),Math.sin(p.r),-Math.sin(p.r),Math.cos(p.r),p.x,p.y);fc.globalAlpha=Math.min(1,p.life*2);
+   fc.beginPath();fc.moveTo(-p.sz,-p.sz*.4);fc.lineTo(p.sz*.8,-p.sz*.7);fc.lineTo(p.sz*.5,p.sz*.6);fc.lineTo(-p.sz*.6,p.sz*.5);fc.closePath();
+   fc.fillStyle=p.c;fc.fill();fc.lineWidth=dpr;fc.strokeStyle='rgba(110,60,20,.55)';fc.stroke()}
+ fc.globalAlpha=1;
+}
+
 // ---------- input ----------
 function inside(x,y){let c=false;for(let i=0,j=N-1;i<N;j=i++){if(((py[i]>y)!==(py[j]>y))&&(x<(px[j]-px[i])*(y-py[i])/(py[j]-py[i])+px[i]))c=!c}return c}
 function press(id,x,y,intensity){
  if(dents.filter(d=>d.held).length>=4)return false;
  const old=dents.findIndex(d=>!d.held&&Math.hypot(d.ax-x,d.ay-y)<S*.3);if(old>=0)dents.splice(old,1);
- dents.push({id,ax:x,ay:y,px:x,py:y,s:0,held:true});if(dents.length>4)dents.shift();
+ dents.push({id,ax:x,ay:y,px:x,py:y,s:0,held:true,cr:0,mv:0});if(dents.length>4)dents.shift();
  audioInit();SFX[SH.id].press(intensity,pitch());vibe(SH.vib);hideHint();return true}
 function release(id){const d=dents.find(d=>d.held&&d.id===id);if(!d)return;d.held=false;SFX[SH.id].release(pitch());if(SH.id==='malt')vibe([4,20,4])}
 const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*dpr,(e.clientY-r.top)*dpr]};
@@ -399,14 +558,14 @@ cv.addEventListener('pointermove',e=>{const d=dents.find(d=>d.held&&d.id===e.poi
 for(const ev of['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,e=>release(e.pointerId));
 cv.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press('kb',CX,CY,.75)}});
 cv.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();release('kb')}});
-let hinted=false;function hideHint(){if(!hinted){hinted=true;document.getElementById('hint').style.opacity='.0'}}
+let hinted=false;function hideHint(){if(!hinted){hinted=true;document.getElementById('hint').style.opacity='0'}}
 
 // ---------- loop ----------
 let last=performance.now(),acc=0,uiT=0;
-const mDepth=document.getElementById('mDepth');
+const mDepth=document.getElementById('mDepth'),mCrack=document.getElementById('mCrack');
 function frame(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;
- if(shape){
+ if(shape&&!stage.classList.contains('editing')){
    let speed=0;
    for(const d of dents){
      const s0=d.s;
@@ -415,7 +574,8 @@ function frame(now){
        const lx=d.ax,ly=d.ay;
        if(SH.follow>0){const f=1-Math.exp(-SH.follow*20*dt);d.ax+=(d.px-d.ax)*f;d.ay+=(d.py-d.ay)*f}
        if(Math.hypot(d.px-d.ax,d.py-d.ay)>SH.maxS*S){d.ax=d.px;d.ay=d.py;SFX.malt.snap(pitch());vibe([20])}
-       speed+=Math.hypot(d.ax-lx,d.ay-ly)/S/dt*.6;
+       const mv=Math.hypot(d.ax-lx,d.ay-ly)/S;speed+=mv/dt*.6;
+       if(SH.crisp){if(!d.cr&&d.s>.45){d.cr=1;crackAt(d.ax,d.ay,true)}else if(d.cr&&(d.mv+=mv)>.15){d.mv=0;crackAt(d.ax,d.ay,false)}}
      }else{
        d.s*=Math.exp(-dt/SH.tau);const f=1-Math.exp(-dt/.05);d.px+=(d.ax-d.px)*f;d.py+=(d.ay-d.py)*f;
      }
@@ -424,16 +584,17 @@ function frame(now){
    for(let i=dents.length-1;i>=0;i--)if(!dents[i].held&&dents[i].s<.004&&Math.hypot(dents[i].px-dents[i].ax,dents[i].py-dents[i].ay)<1)dents.splice(i,1);
    speed=Math.min(2,speed);
    if(AC&&sndOn()){
-     const held=dents.some(d=>d.held),g={pu:.3,tpr:.07,water:.22,malt:.16}[SH.id];
+     const held=dents.some(d=>d.held),g={crisp:.05+.1*broken,pu:.3,tpr:.07,water:.22,malt:.16}[SH.id];
      sqG.gain.setTargetAtTime(held?Math.min(1,speed)*g:0,AC.currentTime,.05);
      const sq=SH.id==='tpr'&&held&&speed>.25;
      skO.frequency.setTargetAtTime((850+speed*500)*pitch(),AC.currentTime,.03);
      skG.gain.setTargetAtTime(sq?Math.min(.06,(speed-.25)*.06):0,AC.currentTime,.04);
-     SFX[SH.id].tick(speed,pitch(),dt);
+     if(held)SFX[SH.id].tick(speed,pitch(),dt);
    }else if(AC){sqG.gain.setTargetAtTime(0,AC.currentTime,.05);skG.gain.setTargetAtTime(0,AC.currentTime,.05)}
    acc+=dt;while(acc>1/60){step();acc-=1/60}
-   draw();
-   if((uiT+=dt)>.08){uiT=0;mDepth.style.width=Math.round(Math.min(1,dents.reduce((m,d)=>Math.max(m,d.s),0))*100)+'%'}
+   draw();drawParts(dt);
+   if((uiT+=dt)>.08){uiT=0;mDepth.style.width=Math.round(Math.min(1,dents.reduce((m,d)=>Math.max(m,d.s),0))*100)+'%';mCrack.textContent=Math.round(broken*100)+'%';
+     document.getElementById('mTau').textContent=SH.tau>=.3?SH.tau.toFixed(1)+' 秒':'瞬间'}
  }
  requestAnimationFrame(frame);
 }
@@ -444,12 +605,13 @@ const thumbs={};
 for(const p of PRESETS){unitCtx();p.draw();thumbs[p.id]=tex.toDataURL()}
 shapesEl.innerHTML=PRESETS.map(p=>`<button type="button" id="shape-${p.id}" data-p="${p.id}" aria-pressed="false"><img src="${thumbs[p.id]}" alt="">${p.name}</button>`).join('')+
  `<label class="up" id="upl"><span>+</span>上传图片<input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>`;
-shellsEl.innerHTML=SHELLS.map(s=>`<button type="button" class="shell" id="shell-${s.id}" data-s="${s.id}" aria-pressed="false">
+shellsEl.innerHTML=SHELLS.map((s,i)=>`<button type="button" class="shell${i===0?' wide':''}" id="shell-${s.id}" data-s="${s.id}" aria-pressed="false">
  <span class="nm"><span class="dot" style="background:${s.col}"></span>${s.name}</span><small>${s.sub}</small>
  ${[['软',s.soft],['回弹',s.bounce],['光泽',s.shine]].map(([l,v])=>`<span class="tr">${l}<i style="width:${Math.round(v*100)}%"></i></span>`).join('')}
 </button>`).join('');
-function setPreset(id){const p=PRESETS.find(p=>p.id===id)||PRESETS[0];st.preset=p.id;unitCtx();p.draw();buildShape();uploadTex();resetBody();marks()}
-function setShell(id){SH=SHELLS.find(s=>s.id===id)||SHELLS[1];st.shell=SH.id;dents.length=0;shellAudio();resetBody();marks()}
+function setPreset(id){const p=PRESETS.find(p=>p.id===id)||PRESETS[0];st.preset=p.id;unitCtx();p.draw();buildShape();uploadTex();resetBody();clearCracks();
+ stage.classList.remove('editing');marks()}
+function setShell(id){SH=SHELLS.find(s=>s.id===id)||SHELLS[0];st.shell=SH.id;dents.length=0;clearCracks();shellAudio();resetBody();marks()}
 function marks(){
  for(const b of shapesEl.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.p===st.preset);
  for(const b of shellsEl.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.s===st.shell);
@@ -457,22 +619,25 @@ function marks(){
  document.getElementById('mShell').textContent=SH.name;
  document.getElementById('mTau').textContent=SH.tau>=.3?SH.tau.toFixed(1)+' 秒':'瞬间';
  document.getElementById('mPitch').textContent='×'+pitch().toFixed(2);
+ document.getElementById('reshell').hidden=!SH.crisp;document.getElementById('crackWrap').hidden=!SH.crisp;
+ document.getElementById('reedit').hidden=!(st.preset==='upload'&&ED.data);
 }
 shapesEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setPreset(b.dataset.p)});
 shellsEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b){setShell(b.dataset.s);audioInit()}});
+document.getElementById('reshell').addEventListener('click',()=>{clearCracks();dents.length=0;resetBody()});
 function loadFile(f){if(!f||!/^image\//.test(f.type))return;const url=URL.createObjectURL(f),img=new Image();
- img.onload=()=>{st.preset='upload';fromImage(img);marks();URL.revokeObjectURL(url)};img.src=url}
+ img.onload=()=>{fromImage(img);URL.revokeObjectURL(url)};img.src=url}
 document.getElementById('file').addEventListener('change',e=>{loadFile(e.target.files[0]);e.target.value=''});
 stage.addEventListener('dragover',e=>{e.preventDefault();stage.classList.add('drag')});
 stage.addEventListener('dragleave',()=>stage.classList.remove('drag'));
 stage.addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('drag');loadFile(e.dataTransfer.files[0])});
 document.getElementById('size').addEventListener('input',e=>{st.size=+e.target.value;geom();marks()});
-const ro=new ResizeObserver(()=>{geom();resetBody()});ro.observe(cv);
+const ro=new ResizeObserver(()=>{geom();resetBody();edDraw()});ro.observe(cv);
 
 function start(data){
  if(data&&data.shell)st.shell=data.shell; if(data&&data.size)st.size=data.size;
  document.getElementById('size').value=st.size;
- SH=SHELLS.find(s=>s.id===st.shell)||SHELLS[1];
+ SH=SHELLS.find(s=>s.id===st.shell)||SHELLS[0];
  setPreset(data&&data.preset&&data.preset!=='upload'?data.preset:'cat');setShell(SH.id);
  requestAnimationFrame(t=>{last=t;frame(t)});
 }
